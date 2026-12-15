@@ -15,7 +15,6 @@ import {
   getDocs,
   getFirestore,
   limit,
-  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -131,11 +130,10 @@ export async function fetchUserShiftClosings(uid: string): Promise<ShiftClosingR
     const q = query(
       collection(db, path),
       where('ownerId', '==', uid),
-      orderBy('createdAt', 'desc'),
-      limit(30),
+      limit(50),
     );
     const snapshot = await getDocs(q);
-    return snapshot.docs.map((snap) => {
+    const items: ShiftClosingRecord[] = snapshot.docs.map((snap) => {
       const data = snap.data();
       const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toMillis() : Date.now();
       return {
@@ -159,6 +157,7 @@ export async function fetchUserShiftClosings(uid: string): Promise<ShiftClosingR
         syncedToCloud: true,
       };
     });
+    return items.sort((a, b) => b.createdAtMs - a.createdAtMs);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
