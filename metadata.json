@@ -1,0 +1,8 @@
+{
+  "name": "Kiraan Jualan Gerai",
+  "description": "Aplikasi kiraan jualan akhir syif untuk rekod DuitNow QR, tunai fizikal, modal awal, dan penutupan kiraan gerai.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,150 @@
+{
+  "entities": {
+    "ShiftClosing": {
+      "title": "ShiftClosing",
+      "description": "A completed stall shift sales closing record with QR sales, physical cash count, opening float, expected cash, and variance.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the stall operator who recorded the closing.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "shiftLabel": {
+          "type": "string",
+          "description": "Shift name such as Syif Pagi, Syif Petang, or Syif Malam.",
+          "enum": ["Syif Pagi", "Syif Petang", "Syif Malam"],
+          "maxLength": 40
+        },
+        "dateLabel": {
+          "type": "string",
+          "description": "Formatted display date for the shift closing.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "qrSales": {
+          "type": "number",
+          "description": "Total DuitNow QR / e-Wallet sales in MYR."
+        },
+        "cashPhysical": {
+          "type": "number",
+          "description": "Total physical cash counted in the cash drawer in MYR."
+        },
+        "openingFloat": {
+          "type": "number",
+          "description": "Opening cash float (Modal Awal) in MYR."
+        },
+        "cashSales": {
+          "type": "number",
+          "description": "Net cash sales (cashPhysical - openingFloat) in MYR."
+        },
+        "totalSales": {
+          "type": "number",
+          "description": "Combined QR and net cash sales in MYR."
+        },
+        "expectedCash": {
+          "type": "number",
+          "description": "Expected net cash sales in MYR."
+        },
+        "variance": {
+          "type": "number",
+          "description": "Difference between cashSales and expectedCash in MYR."
+        },
+        "status": {
+          "type": "string",
+          "description": "Reconciliation outcome for the cash drawer.",
+          "enum": ["matched", "short", "over"],
+          "maxLength": 16
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional operator note for discrepancy explanation.",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the closing record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the closing record was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "shiftLabel",
+        "dateLabel",
+        "qrSales",
+        "cashPhysical",
+        "openingFloat",
+        "cashSales",
+        "totalSales",
+        "expectedCash",
+        "variance",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StallSettings": {
+      "title": "StallSettings",
+      "description": "Operator preferences for stall name, default opening float, and default shift.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the stall operator.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "stallName": {
+          "type": "string",
+          "description": "Display name of the stall.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "defaultOpeningFloat": {
+          "type": "number",
+          "description": "Default Modal Awal in MYR."
+        },
+        "defaultShift": {
+          "type": "string",
+          "description": "Default shift label.",
+          "enum": ["Syif Pagi", "Syif Petang", "Syif Malam"],
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "stallName",
+        "defaultOpeningFloat",
+        "defaultShift",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/shiftClosings/{closingId}": {
+      "schema": {
+        "$ref": "#/entities/ShiftClosing"
+      },
+      "description": "Stores shift sales closing records owned by authenticated operators."
+    },
+    "/stallSettings/{userId}": {
+      "schema": {
+        "$ref": "#/entities/StallSettings"
+      },
+      "description": "Stores default opening float and stall profile per authenticated operator."
+    }
+  }
+}
