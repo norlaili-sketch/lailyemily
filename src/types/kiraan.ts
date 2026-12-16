@@ -14,7 +14,6 @@ export interface ShiftClosingInput {
 
 export interface ShiftClosingRecord {
   id: string;
-  ownerId: string;
   shiftLabel: ShiftLabel;
   dateLabel: string;
   qrSales: number;
@@ -27,7 +26,6 @@ export interface ShiftClosingRecord {
   status: ReconciliationStatus;
   notes?: string;
   createdAtMs: number;
-  syncedToCloud: boolean;
 }
 
 export interface StallSettings {

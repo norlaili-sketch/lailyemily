@@ -17,12 +17,10 @@ interface Step2SemakProps {
   onNotesChange: (notes: string) => void;
   isConfirmed: boolean;
   isSaving: boolean;
-  isSignedIn: boolean;
   onConfirm: () => void;
   onStartNew: () => void;
   onBackToEdit: () => void;
   onOpenHistory: () => void;
-  onSignInPrompt: () => void;
 }
 
 export const Step2Semak: React.FC<Step2SemakProps> = ({
@@ -40,12 +38,10 @@ export const Step2Semak: React.FC<Step2SemakProps> = ({
   onNotesChange,
   isConfirmed,
   isSaving,
-  isSignedIn,
   onConfirm,
   onStartNew,
   onBackToEdit,
   onOpenHistory,
-  onSignInPrompt,
 }) => {
   if (isConfirmed) {
     return (
@@ -85,21 +81,6 @@ export const Step2Semak: React.FC<Step2SemakProps> = ({
             </span>
           </div>
         </div>
-
-        {!isSignedIn && (
-          <div className="bg-primary-fixed/45 border border-primary/20 rounded-lg p-3 text-left flex items-center justify-between gap-3">
-            <p className="text-xs text-on-primary-fixed leading-snug">
-              Rekod disimpan di peranti ini. Log masuk Google untuk simpan ke awan.
-            </p>
-            <button
-              type="button"
-              onClick={onSignInPrompt}
-              className="px-3 py-1.5 min-h-[36px] rounded-lg bg-primary text-on-primary text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer hover:bg-primary-container transition-colors"
-            >
-              Log Masuk
-            </button>
-          </div>
-        )}
 
         <div className="space-y-2.5 pt-1">
           <button

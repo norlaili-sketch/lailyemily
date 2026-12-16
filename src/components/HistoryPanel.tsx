@@ -4,24 +4,14 @@ import type { ShiftClosingRecord } from '../types/kiraan';
 
 interface HistoryPanelProps {
   records: ShiftClosingRecord[];
-  isLoading: boolean;
-  userEmail: string | null;
-  userName: string | null;
   stallName: string;
-  onSignIn: () => void;
-  onSignOut: () => void;
   onDeleteRecord: (id: string) => void;
   onOpenSettings: () => void;
 }
 
 export const HistoryPanel: React.FC<HistoryPanelProps> = ({
   records,
-  isLoading,
-  userEmail,
-  userName,
   stallName,
-  onSignIn,
-  onSignOut,
   onDeleteRecord,
   onOpenSettings,
 }) => {
@@ -31,18 +21,16 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Stall & Account Sync Card */}
-      <section className="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 space-y-3">
+      {/* Stall Profile Card */}
+      <section className="bg-surface-container-lowest rounded-xl border border-outline-variant p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
               <span className="material-symbols-outlined text-[16px]">storefront</span>
               <span className="truncate">{stallName}</span>
             </div>
-            <p className="text-xs text-on-surface-variant mt-1 truncate">
-              {userEmail
-                ? `Disegerak sebagai ${userName || userEmail}`
-                : 'Mod Peranti Tempatan — Log masuk untuk sandaran awan'}
+            <p className="text-xs text-on-surface-variant mt-1">
+              Rekod kiraan disimpan terus di pelayar peranti ini.
             </p>
           </div>
           <button
@@ -54,33 +42,6 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
             Tetapan
           </button>
         </div>
-
-        {userEmail ? (
-          <div className="flex items-center justify-between pt-2 border-t border-outline-variant/60">
-            <span className="text-xs font-medium text-secondary inline-flex items-center gap-1">
-              <span className="material-symbols-outlined text-[15px]">cloud_done</span>
-              Akaun Google Aktif
-            </span>
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="text-xs font-semibold text-on-surface-variant hover:text-error px-2 py-1 rounded transition-colors cursor-pointer"
-            >
-              Log Keluar
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={onSignIn}
-            className="w-full min-h-[42px] bg-surface-container-low hover:bg-surface-container border border-outline-variant rounded-lg text-xs font-semibold text-on-surface flex items-center justify-center gap-2 transition-colors cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-[18px] text-primary">
-              account_circle
-            </span>
-            <span>Log Masuk Google (Simpan Rekod Awan)</span>
-          </button>
-        )}
       </section>
 
       {/* Ledger Summary KPI */}
@@ -123,11 +84,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
           <span className="text-[11px] text-on-surface-variant">Terkini dahulu</span>
         </div>
 
-        {isLoading ? (
-          <div className="p-6 text-center text-sm text-on-surface-variant">
-            Memuatkan rekod syif...
-          </div>
-        ) : records.length === 0 ? (
+        {records.length === 0 ? (
           <div className="p-6 text-center space-y-2">
             <span className="material-symbols-outlined text-[28px] text-outline">
               receipt_long
@@ -174,7 +131,6 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                       )}
                       <div className="text-[11px] text-outline tabular-nums pt-0.5">
                         {formatRelativeTimeMs(rec.createdAtMs)}
-                        {rec.syncedToCloud ? ' · Awan' : ' · Peranti'}
                       </div>
                     </div>
 
