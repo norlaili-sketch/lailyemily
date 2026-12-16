@@ -1,12 +1,25 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
 import { HistoryPanel } from './components/HistoryPanel';
 import { SettingsModal } from './components/SettingsModal';
 import { Step1Rekod } from './components/Step1Rekod';
 import { Step2Semak } from './components/Step2Semak';
 import {
+  auth,
+  createShiftClosingInFirestore,
+  deleteShiftClosingInFirestore,
+  fetchStallSettings,
+  fetchUserShiftClosings,
+  saveStallSettings,
+  signInWithGoogle,
+  signOutAccount,
+  testConnection,
+} from './lib/firebase';
+import {
   computeClosingSummary,
-  formatMalayDate,
+  formatDateIsoToMalay,
   parseCurrencyInput,
+  toLocalDateIso,
 } from './lib/formatters';
 import type { ShiftClosingRecord, ShiftLabel, StallSettings } from './types/kiraan';
 
@@ -19,12 +32,60 @@ const DEFAULT_SETTINGS: StallSettings = {
   defaultShift: 'Syif Malam',
 };
 
+function normalizeLocalRecord(raw: Record<string, unknown>): ShiftClosingRecord {
+  const createdAtMs =
+    typeof raw.createdAtMs === 'number' && Number.isFinite(raw.createdAtMs)
+      ? raw.createdAtMs
+      : Date.now();
+  const dateIso =
+    typeof raw.dateIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.dateIso)
+      ? raw.dateIso
+      : toLocalDateIso(new Date(createdAtMs));
+  const dateLabel =
+    typeof raw.dateLabel === 'string' && raw.dateLabel.trim()
+      ? raw.dateLabel
+      : formatDateIsoToMalay(dateIso);
+  return {
+    id: String(raw.id ?? `local_${createdAtMs}`),
+    ownerId: typeof raw.ownerId === 'string' ? raw.ownerId : 'local',
+    shiftLabel:
+      raw.shiftLabel === 'Syif Pagi' ||
+      raw.shiftLabel === 'Syif Petang' ||
+      raw.shiftLabel === 'Syif Malam'
+        ? raw.shiftLabel
+        : 'Syif Malam',
+    dateIso,
+    dateLabel,
+    qrSales: Number(raw.qrSales ?? 0),
+    cashPhysical: Number(raw.cashPhysical ?? 0),
+    openingFloat: Number(raw.openingFloat ?? 0),
+    cashSales: Number(raw.cashSales ?? 0),
+    totalSales: Number(raw.totalSales ?? 0),
+    expectedCash: Number(raw.expectedCash ?? 0),
+    variance: Number(raw.variance ?? 0),
+    status:
+      raw.status === 'matched' || raw.status === 'short' || raw.status === 'over'
+        ? raw.status
+        : 'matched',
+    notes: typeof raw.notes === 'string' ? raw.notes : undefined,
+    createdAtMs,
+    syncedToCloud: Boolean(raw.syncedToCloud),
+  };
+}
+
 function loadLocalRecords(): ShiftClosingRecord[] {
   try {
     const raw = localStorage.getItem(LOCAL_RECORDS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+      .map(normalizeLocalRecord)
+      .sort((a, b) => {
+        const dateCmp = b.dateIso.localeCompare(a.dateIso);
+        return dateCmp !== 0 ? dateCmp : b.createdAtMs - a.createdAtMs;
+      });
   } catch {
     return [];
   }
@@ -32,7 +93,7 @@ function loadLocalRecords(): ShiftClosingRecord[] {
 
 function saveLocalRecords(records: ShiftClosingRecord[]): void {
   try {
-    localStorage.setItem(LOCAL_RECORDS_KEY, JSON.stringify(records.slice(0, 50)));
+    localStorage.setItem(LOCAL_RECORDS_KEY, JSON.stringify(records.slice(0, 100)));
   } catch {
     // ignore storage quota errors
   }
@@ -63,18 +124,28 @@ function loadLocalSettings(): StallSettings {
 }
 
 export default function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+
   const [step, setStep] = useState<1 | 2>(1);
   const [mobileView, setMobileView] = useState<'flow' | 'history'>('flow');
   const [isConfirmed, setIsConfirmed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [fatalError, setFatalError] = useState<Error | null>(null);
+
+  if (fatalError) {
+    throw fatalError;
+  }
 
   const [settings, setSettings] = useState<StallSettings>(() => loadLocalSettings());
   const [records, setRecords] = useState<ShiftClosingRecord[]>(() => loadLocalRecords());
+  const [isLoadingRecords, setIsLoadingRecords] = useState(false);
 
   // Draft values initialized to match the Stitch design reference
-  const [dateLabel] = useState<string>(() => formatMalayDate(new Date()));
+  const [dateIso, setDateIso] = useState<string>(() => toLocalDateIso(new Date()));
+  const dateLabel = formatDateIsoToMalay(dateIso);
   const [shiftLabel, setShiftLabel] = useState<ShiftLabel>(settings.defaultShift);
   const [qrDraft, setQrDraft] = useState<string>('348.50');
   const [cashDraft, setCashDraft] = useState<string>('412.00');
@@ -93,6 +164,92 @@ export default function App() {
     const timer = window.setTimeout(() => setToastMessage(null), 3500);
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
+
+  useEffect(() => {
+    void testConnection();
+    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (!authReady) return;
+    if (!user) {
+      setRecords(loadLocalRecords());
+      return;
+    }
+
+    let cancelled = false;
+    const uid = user.uid;
+
+    async function syncAccountData() {
+      setIsLoadingRecords(true);
+      try {
+        const [cloudRecords, cloudSettings] = await Promise.all([
+          fetchUserShiftClosings(uid),
+          fetchStallSettings(uid),
+        ]);
+        if (cancelled) return;
+
+        // Migrate unsynced local records to Firestore on sign-in
+        const localOnly = loadLocalRecords().filter((r) => !r.syncedToCloud);
+        if (localOnly.length > 0) {
+          const uploaded = await Promise.all(
+            localOnly.slice(0, 10).map((localRec) =>
+              createShiftClosingInFirestore(
+                uid,
+                {
+                  shiftLabel: localRec.shiftLabel,
+                  dateIso: localRec.dateIso,
+                  dateLabel: localRec.dateLabel,
+                  qrSales: localRec.qrSales,
+                  cashPhysical: localRec.cashPhysical,
+                  openingFloat: localRec.openingFloat,
+                  expectedCash: localRec.expectedCash,
+                  notes: localRec.notes,
+                },
+                localRec.id,
+              ),
+            ),
+          );
+          if (!cancelled) {
+            const merged = [...uploaded, ...cloudRecords]
+              .filter(
+                (item, index, arr) => arr.findIndex((x) => x.id === item.id) === index,
+              )
+              .sort((a, b) => {
+                const dateCmp = b.dateIso.localeCompare(a.dateIso);
+                return dateCmp !== 0 ? dateCmp : b.createdAtMs - a.createdAtMs;
+              });
+            setRecords(merged);
+            saveLocalRecords([]);
+          }
+        } else {
+          setRecords(cloudRecords);
+        }
+
+        if (cloudSettings && !cancelled) {
+          setSettings(cloudSettings);
+          localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(cloudSettings));
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setFatalError(err instanceof Error ? err : new Error(String(err)));
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingRecords(false);
+        }
+      }
+    }
+
+    void syncAccountData();
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user]);
 
   const qrSales = parseCurrencyInput(qrDraft);
   const cashPhysical = parseCurrencyInput(cashDraft);
@@ -115,39 +272,68 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleConfirmClosing = () => {
+  const handleConfirmClosing = async () => {
     if (isSaving) return;
     setIsSaving(true);
     try {
-      const localRecord: ShiftClosingRecord = {
-        id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        shiftLabel,
-        dateLabel,
-        qrSales,
-        cashPhysical,
-        openingFloat,
-        cashSales: summary.cashSales,
-        totalSales: summary.totalSales,
-        expectedCash,
-        variance: summary.variance,
-        status: summary.status,
-        notes: notes.trim() || undefined,
-        createdAtMs: Date.now(),
-      };
-      setRecords((prev) => {
-        const next = [localRecord, ...prev];
-        saveLocalRecords(next);
-        return next;
-      });
-      showToast('Kiraan berjaya disimpan di peranti ini.');
+      if (user) {
+        const saved = await createShiftClosingInFirestore(user.uid, {
+          shiftLabel,
+          dateIso,
+          dateLabel,
+          qrSales,
+          cashPhysical,
+          openingFloat,
+          expectedCash,
+          notes,
+        });
+        setRecords((prev) =>
+          [saved, ...prev].sort((a, b) => {
+            const dateCmp = b.dateIso.localeCompare(a.dateIso);
+            return dateCmp !== 0 ? dateCmp : b.createdAtMs - a.createdAtMs;
+          }),
+        );
+        showToast(`Kiraan ${dateLabel} berjaya disimpan ke awan.`);
+      } else {
+        const localRecord: ShiftClosingRecord = {
+          id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          ownerId: 'local',
+          shiftLabel,
+          dateIso,
+          dateLabel,
+          qrSales,
+          cashPhysical,
+          openingFloat,
+          cashSales: summary.cashSales,
+          totalSales: summary.totalSales,
+          expectedCash,
+          variance: summary.variance,
+          status: summary.status,
+          notes: notes.trim() || undefined,
+          createdAtMs: Date.now(),
+          syncedToCloud: false,
+        };
+        setRecords((prev) => {
+          const next = [localRecord, ...prev].sort((a, b) => {
+            const dateCmp = b.dateIso.localeCompare(a.dateIso);
+            return dateCmp !== 0 ? dateCmp : b.createdAtMs - a.createdAtMs;
+          });
+          saveLocalRecords(next);
+          return next;
+        });
+        showToast(`Kiraan ${dateLabel} disimpan di peranti ini.`);
+      }
       setIsConfirmed(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleStartNewCount = () => {
+  const handleStartNewCount = (targetDateIso?: string) => {
+    setDateIso(targetDateIso ?? toLocalDateIso(new Date()));
     setQrDraft('0.00');
     setCashDraft(settings.defaultOpeningFloat.toFixed(2));
     setOpeningFloatDraft(settings.defaultOpeningFloat.toFixed(2));
@@ -159,22 +345,57 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleDeleteRecord = (id: string) => {
-    setRecords((prev) => {
-      const next = prev.filter((item) => item.id !== id);
-      saveLocalRecords(next);
-      return next;
-    });
-    showToast('Rekod kiraan telah dipadam.');
+  const handleSignIn = async () => {
+    try {
+      await signInWithGoogle();
+      showToast('Berjaya log masuk dengan akaun Google.');
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Log masuk dibatalkan.';
+      showToast(msg.includes('popup-closed') ? 'Log masuk dibatalkan.' : 'Gagal log masuk Google.');
+    }
   };
 
-  const handleSaveSettings = (next: StallSettings) => {
+  const handleSignOut = async () => {
+    await signOutAccount();
+    setRecords(loadLocalRecords());
+    showToast('Anda telah log keluar.');
+  };
+
+  const handleDeleteRecord = async (id: string) => {
+    try {
+      if (user && !id.startsWith('local_')) {
+        await deleteShiftClosingInFirestore(id);
+      }
+      setRecords((prev) => {
+        const next = prev.filter((item) => item.id !== id);
+        if (!user) {
+          saveLocalRecords(next);
+        }
+        return next;
+      });
+      showToast('Rekod kiraan telah dipadam.');
+    } catch (err) {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+
+  const handleSaveSettings = async (next: StallSettings) => {
     setSettings(next);
     localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(next));
     setOpeningFloatDraft(next.defaultOpeningFloat.toFixed(2));
     setShiftLabel(next.defaultShift);
     setShowSettingsModal(false);
-    showToast('Tetapan gerai disimpan.');
+
+    if (user) {
+      try {
+        await saveStallSettings(user.uid, next);
+        showToast('Tetapan gerai disimpan ke awan.');
+      } catch (err) {
+        setFatalError(err instanceof Error ? err : new Error(String(err)));
+      }
+    } else {
+      showToast('Tetapan gerai disimpan.');
+    }
   };
 
   return (
@@ -300,7 +521,7 @@ export default function App() {
           <div className="shrink-0">
             <button
               type="button"
-              onClick={handleStartNewCount}
+              onClick={() => handleStartNewCount()}
               className="px-4 py-2 min-h-[40px] text-xs font-semibold text-[#b91c1c] bg-white hover:bg-red-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Mula Kiraan Baru
@@ -336,12 +557,14 @@ export default function App() {
                 openingFloatDraft={openingFloatDraft}
                 expectedCashDraft={expectedCashDraft}
                 shiftLabel={shiftLabel}
+                dateIso={dateIso}
                 dateLabel={dateLabel}
                 onQrChange={setQrDraft}
                 onCashChange={setCashDraft}
                 onOpeningFloatChange={setOpeningFloatDraft}
                 onExpectedCashChange={setExpectedCashDraft}
                 onShiftChange={setShiftLabel}
+                onDateIsoChange={setDateIso}
                 onContinue={handleContinueToReview}
               />
             ) : (
@@ -360,13 +583,15 @@ export default function App() {
                 onNotesChange={setNotes}
                 isConfirmed={isConfirmed}
                 isSaving={isSaving}
-                onConfirm={handleConfirmClosing}
-                onStartNew={handleStartNewCount}
+                isSignedIn={Boolean(user)}
+                onConfirm={() => void handleConfirmClosing()}
+                onStartNew={() => handleStartNewCount(dateIso)}
                 onBackToEdit={() => {
                   setIsConfirmed(false);
                   setStep(1);
                 }}
                 onOpenHistory={() => setMobileView('history')}
+                onSignInPrompt={() => void handleSignIn()}
               />
             )}
           </div>
@@ -379,9 +604,15 @@ export default function App() {
           >
             <HistoryPanel
               records={records}
+              isLoading={isLoadingRecords}
+              userEmail={user?.email ?? null}
+              userName={user?.displayName ?? null}
               stallName={settings.stallName}
-              onDeleteRecord={handleDeleteRecord}
+              onSignIn={() => void handleSignIn()}
+              onSignOut={() => void handleSignOut()}
+              onDeleteRecord={(id) => void handleDeleteRecord(id)}
               onOpenSettings={() => setShowSettingsModal(true)}
+              onStartCountForDate={(targetIso) => handleStartNewCount(targetIso)}
             />
           </aside>
         </div>
@@ -404,7 +635,7 @@ export default function App() {
               <button
                 type="button"
                 disabled={isSaving}
-                onClick={handleConfirmClosing}
+                onClick={() => void handleConfirmClosing()}
                 className="w-full min-h-[52px] bg-primary hover:bg-primary-container disabled:opacity-60 text-on-primary rounded-lg text-[14px] leading-[20px] tracking-[0.01em] font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all duration-200 cursor-pointer"
               >
                 <span>{isSaving ? 'Menyimpan...' : 'Sahkan & Tutup Kiraan'}</span>
@@ -419,7 +650,7 @@ export default function App() {
       {showSettingsModal && (
         <SettingsModal
           settings={settings}
-          onSave={handleSaveSettings}
+          onSave={(next) => void handleSaveSettings(next)}
           onClose={() => setShowSettingsModal(false)}
         />
       )}

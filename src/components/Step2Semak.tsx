@@ -17,10 +17,12 @@ interface Step2SemakProps {
   onNotesChange: (notes: string) => void;
   isConfirmed: boolean;
   isSaving: boolean;
+  isSignedIn: boolean;
   onConfirm: () => void;
   onStartNew: () => void;
   onBackToEdit: () => void;
   onOpenHistory: () => void;
+  onSignInPrompt: () => void;
 }
 
 export const Step2Semak: React.FC<Step2SemakProps> = ({
@@ -38,10 +40,12 @@ export const Step2Semak: React.FC<Step2SemakProps> = ({
   onNotesChange,
   isConfirmed,
   isSaving,
+  isSignedIn,
   onConfirm,
   onStartNew,
   onBackToEdit,
   onOpenHistory,
+  onSignInPrompt,
 }) => {
   if (isConfirmed) {
     return (
@@ -63,6 +67,12 @@ export const Step2Semak: React.FC<Step2SemakProps> = ({
 
         <div className="bg-surface-container-low rounded-lg p-3.5 text-left space-y-1.5 text-xs text-on-surface-variant">
           <div className="flex items-center justify-between">
+            <span>Tarikh &amp; Syif</span>
+            <span className="font-semibold text-on-surface">
+              {dateLabel} · {shiftLabel}
+            </span>
+          </div>
+          <div className="flex items-center justify-between">
             <span>Jualan QR</span>
             <span className="font-semibold text-on-surface tabular-nums">{formatRM(qrSales)}</span>
           </div>
@@ -81,6 +91,21 @@ export const Step2Semak: React.FC<Step2SemakProps> = ({
             </span>
           </div>
         </div>
+
+        {!isSignedIn && (
+          <div className="bg-primary-fixed/45 border border-primary/20 rounded-lg p-3 text-left flex items-center justify-between gap-3">
+            <p className="text-xs text-on-primary-fixed leading-snug">
+              Rekod disimpan di peranti ini. Log masuk Google untuk simpan ke awan.
+            </p>
+            <button
+              type="button"
+              onClick={onSignInPrompt}
+              className="px-3 py-1.5 min-h-[36px] rounded-lg bg-primary text-on-primary text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer hover:bg-primary-container transition-colors"
+            >
+              Log Masuk
+            </button>
+          </div>
+        )}
 
         <div className="space-y-2.5 pt-1">
           <button
@@ -145,7 +170,7 @@ export const Step2Semak: React.FC<Step2SemakProps> = ({
             Ringkasan Jualan
           </span>
           <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold text-primary bg-primary-fixed px-2.5 py-0.5 rounded-lg whitespace-nowrap">
-            Hari Ini • {shiftLabel}
+            {dateLabel} • {shiftLabel}
           </span>
         </div>
 

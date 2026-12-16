@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
-import { formatRM, parseCurrencyInput, roundMoney, sanitizeDecimalDraft } from '../lib/formatters';
+import {
+  formatRM,
+  parseCurrencyInput,
+  roundMoney,
+  sanitizeDecimalDraft,
+  shiftDateIso,
+  toLocalDateIso,
+} from '../lib/formatters';
 import type { ShiftLabel } from '../types/kiraan';
 
 interface Step1RekodProps {
@@ -8,12 +15,14 @@ interface Step1RekodProps {
   openingFloatDraft: string;
   expectedCashDraft: string;
   shiftLabel: ShiftLabel;
+  dateIso: string;
   dateLabel: string;
   onQrChange: (val: string) => void;
   onCashChange: (val: string) => void;
   onOpeningFloatChange: (val: string) => void;
   onExpectedCashChange: (val: string) => void;
   onShiftChange: (shift: ShiftLabel) => void;
+  onDateIsoChange: (dateIso: string) => void;
   onContinue: () => void;
 }
 
@@ -33,12 +42,14 @@ export const Step1Rekod: React.FC<Step1RekodProps> = ({
   openingFloatDraft,
   expectedCashDraft,
   shiftLabel,
+  dateIso,
   dateLabel,
   onQrChange,
   onCashChange,
   onOpeningFloatChange,
   onExpectedCashChange,
   onShiftChange,
+  onDateIsoChange,
   onContinue,
 }) => {
   const [showAdvancedDrawerConfig, setShowAdvancedDrawerConfig] = useState(false);
@@ -52,6 +63,9 @@ export const Step1Rekod: React.FC<Step1RekodProps> = ({
     'RM 1': 0,
     'Syiling (RM)': 0,
   });
+
+  const todayIso = toLocalDateIso(new Date());
+  const yesterdayIso = shiftDateIso(todayIso, -1);
 
   const openingFloatVal = parseCurrencyInput(openingFloatDraft);
   const expectedCashVal = parseCurrencyInput(expectedCashDraft);
@@ -86,29 +100,74 @@ export const Step1Rekod: React.FC<Step1RekodProps> = ({
         </span>
       </div>
 
-      {/* Shift & Date Quick Bar */}
-      <div className="flex items-center justify-between gap-2 bg-surface-container-low rounded-xl px-3.5 py-2.5 border border-outline-variant/60">
-        <span className="text-xs font-medium text-on-surface-variant truncate">
-          {dateLabel}
-        </span>
-        <div className="flex items-center gap-1" role="group" aria-label="Pilih Syif">
-          {(['Syif Pagi', 'Syif Petang', 'Syif Malam'] as ShiftLabel[]).map((shift) => {
-            const active = shiftLabel === shift;
-            return (
-              <button
-                key={shift}
-                type="button"
-                onClick={() => onShiftChange(shift)}
-                className={`px-2.5 py-1.5 min-h-[32px] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  active
-                    ? 'bg-primary text-on-primary'
-                    : 'text-on-surface-variant hover:bg-surface-container'
-                }`}
-              >
-                {shift.replace('Syif ', '')}
-              </button>
-            );
-          })}
+      {/* Date & Shift Selector Bar */}
+      <div className="bg-surface-container-lowest rounded-xl p-3.5 border border-outline-variant space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="material-symbols-outlined text-[18px] text-primary">
+              calendar_today
+            </span>
+            <span className="text-xs font-semibold text-on-surface">{dateLabel}</span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onDateIsoChange(todayIso)}
+              className={`px-2.5 py-1 min-h-[30px] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                dateIso === todayIso
+                  ? 'bg-primary text-on-primary'
+                  : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
+              }`}
+            >
+              Hari Ini
+            </button>
+            <button
+              type="button"
+              onClick={() => onDateIsoChange(yesterdayIso)}
+              className={`px-2.5 py-1 min-h-[30px] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                dateIso === yesterdayIso
+                  ? 'bg-primary text-on-primary'
+                  : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
+              }`}
+            >
+              Semalam
+            </button>
+            <input
+              type="date"
+              aria-label="Pilih tarikh kiraan"
+              value={dateIso}
+              onChange={(e) => {
+                if (e.target.value) {
+                  onDateIsoChange(e.target.value);
+                }
+              }}
+              className="min-h-[30px] px-2 py-0.5 rounded-lg bg-surface-container-low border border-outline-variant text-xs font-medium text-on-surface tabular-nums focus:border-primary focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-outline-variant/60">
+          <span className="text-xs font-medium text-on-surface-variant">Pilih Syif</span>
+          <div className="flex items-center gap-1" role="group" aria-label="Pilih Syif">
+            {(['Syif Pagi', 'Syif Petang', 'Syif Malam'] as ShiftLabel[]).map((shift) => {
+              const active = shiftLabel === shift;
+              return (
+                <button
+                  key={shift}
+                  type="button"
+                  onClick={() => onShiftChange(shift)}
+                  className={`px-2.5 py-1.5 min-h-[32px] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-primary text-on-primary'
+                      : 'text-on-surface-variant bg-surface-container-low hover:bg-surface-container'
+                  }`}
+                >
+                  {shift.replace('Syif ', '')}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

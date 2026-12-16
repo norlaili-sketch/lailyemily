@@ -1,4 +1,8 @@
-import type { ReconciliationStatus } from '../types/kiraan';
+import type {
+  DailySummary,
+  ReconciliationStatus,
+  ShiftClosingRecord,
+} from '../types/kiraan';
 
 export function roundMoney(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -80,6 +84,13 @@ const MALAY_MONTHS = [
   'Dis',
 ];
 
+export function toLocalDateIso(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export function formatMalayDate(date: Date): string {
   const day = date.getDate();
   const month = MALAY_MONTHS[date.getMonth()] ?? 'Dis';
@@ -87,9 +98,63 @@ export function formatMalayDate(date: Date): string {
   return `${day} ${month} ${year}`;
 }
 
+export function formatDateIsoToMalay(dateIso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateIso);
+  if (!match) return dateIso;
+  const year = Number(match[1]);
+  const monthIdx = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const month = MALAY_MONTHS[monthIdx] ?? 'Dis';
+  return `${day} ${month} ${year}`;
+}
+
+export function shiftDateIso(baseIso: string, deltaDays: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(baseIso);
+  const base = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date();
+  base.setDate(base.getDate() + deltaDays);
+  return toLocalDateIso(base);
+}
+
 export function formatRelativeTimeMs(timestampMs: number): string {
   const d = new Date(timestampMs);
   const hours = d.getHours().toString().padStart(2, '0');
   const mins = d.getMinutes().toString().padStart(2, '0');
   return `${formatMalayDate(d)}, ${hours}:${mins}`;
+}
+
+export function groupRecordsByDate(records: ShiftClosingRecord[]): DailySummary[] {
+  const map = new Map<string, DailySummary>();
+
+  for (const rec of records) {
+    const key = rec.dateIso || toLocalDateIso(new Date(rec.createdAtMs));
+    const existing = map.get(key);
+    if (!existing) {
+      map.set(key, {
+        dateIso: key,
+        dateLabel: rec.dateLabel || formatDateIsoToMalay(key),
+        shiftCount: 1,
+        totalSales: roundMoney(rec.totalSales),
+        totalQr: roundMoney(rec.qrSales),
+        totalCash: roundMoney(rec.cashSales),
+        netVariance: roundMoney(rec.variance),
+        records: [rec],
+      });
+    } else {
+      existing.shiftCount += 1;
+      existing.totalSales = roundMoney(existing.totalSales + rec.totalSales);
+      existing.totalQr = roundMoney(existing.totalQr + rec.qrSales);
+      existing.totalCash = roundMoney(existing.totalCash + rec.cashSales);
+      existing.netVariance = roundMoney(existing.netVariance + rec.variance);
+      existing.records.push(rec);
+    }
+  }
+
+  return Array.from(map.values())
+    .map((day) => ({
+      ...day,
+      records: [...day.records].sort((a, b) => b.createdAtMs - a.createdAtMs),
+    }))
+    .sort((a, b) => b.dateIso.localeCompare(a.dateIso));
 }

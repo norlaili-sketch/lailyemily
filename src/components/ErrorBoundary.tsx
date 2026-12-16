@@ -23,6 +23,16 @@ export class ErrorBoundary extends React.Component<
 
   render() {
     if (this.state.hasError) {
+      let friendlyMessage = 'Sistem mengalami gangguan semasa memproses rekod anda.';
+      try {
+        const parsed = JSON.parse(this.state.message);
+        if (parsed?.error) {
+          friendlyMessage = `Ralat pangkalan data (${parsed.operationType ?? 'operasi'}): ${parsed.error}`;
+        }
+      } catch {
+        friendlyMessage = this.state.message;
+      }
+
       return (
         <div className="min-h-screen bg-surface text-on-surface flex items-center justify-center p-6">
           <div className="w-full max-w-md bg-surface-container-lowest border border-error/30 rounded-xl p-6 space-y-4">
@@ -34,7 +44,7 @@ export class ErrorBoundary extends React.Component<
               Tidak dapat memproses operasi
             </h1>
             <p className="text-sm text-on-surface-variant leading-relaxed break-words">
-              {this.state.message}
+              {friendlyMessage}
             </p>
             <button
               type="button"

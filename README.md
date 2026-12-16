@@ -1,6 +1,6 @@
 # Kiraan Jualan Gerai
 
-Aplikasi web ringkas dan mesra telefon untuk membantu peniaga gerai mengira serta menutup jualan harian dengan cepat dan tepat.
+Aplikasi web ringkas dan mesra telefon untuk membantu peniaga gerai mengira serta menutup jualan harian mengikut tarikh dan syif dengan cepat dan tepat.
 
 ---
 
@@ -15,12 +15,13 @@ Akses dan gunakan aplikasi secara terus di pelayar telefon atau komputer melalui
 
 ## Purpose
 
-Tujuan aplikasi **Kiraan Jualan Gerai** adalah untuk memudahkan peniaga kecil, juruwang, dan pemilik gerai melakukan penutupan kiraan akhir syif tanpa perlu mengira secara manual di atas kertas atau kalkulator biasa:
+Tujuan aplikasi **Kiraan Jualan Gerai** adalah untuk memudahkan peniaga kecil, juruwang, dan pemilik gerai melakukan penutupan kiraan akhir syif dan memantau hasil jualan mengikut setiap hari tarikh tanpa perlu mengira secara manual:
 
+- **Kiraan Ikut Setiap Hari & Tarikh**: Pilih mana-mana tarikh (*Hari Ini*, *Semalam*, atau kalendar) untuk merekod dan melihat jumlah jualan harian (QR, Tunai, dan status baki) bagi setiap hari.
 - **Asingkan Modal Awal secara automatik**: Menolak jumlah *Modal Awal* daripada wang tunai fizikal di dalam laci untuk mendapatkan jualan tunai bersih sebenar.
 - **Gabungkan Jualan QR & Tunai**: Mengira jumlah jualan keseluruhan daripada bayaran digital (DuitNow QR / e-Wallet) dan tunai fizikal dalam satu paparan ringkas.
 - **Kesan Beza Tunai (Short / Lebih / Seimbang)**: Membandingkan tunai jualan sebenar dengan jangkaan sistem/POS supaya sebarang kekurangan (*Short*) atau lebihan (*Lebih*) dapat dikesan serta dicatat sebelum syif ditutup.
-- **Simpan Rekod Harian di Peranti**: Menyimpan sejarah kiraan syif dan tetapan gerai terus di pelayar (`localStorage`) supaya mudah disemak semula bila-bila masa tanpa memerlukan log masuk atau pangkalan data luar.
+- **Simpanan Peranti & Sandaran Awan Firebase**: Rekod disimpan di pelayar dan boleh disegerakkan terus ke Cloud Firestore apabila anda log masuk dengan akaun Google.
 
 ---
 
@@ -28,8 +29,8 @@ Tujuan aplikasi **Kiraan Jualan Gerai** adalah untuk memudahkan peniaga kecil, j
 
 Ikuti 4 langkah mudah ini setiap kali mahu menutup kiraan syif:
 
-1. **Pilih Syif & Masukkan Jualan QR**
-   - Pilih syif semasa (**Pagi**, **Petang**, atau **Malam**).
+1. **Pilih Tarikh & Syif**
+   - Pilih tarikh kiraan (**Hari Ini**, **Semalam**, atau pilih tarikh pada kalendar) serta syif (**Pagi**, **Petang**, atau **Malam**).
    - Masukkan jumlah wang masuk pada aplikasi DuitNow QR / e-Wallet ke dalam ruangan **Jualan QR**.
 
 2. **Masukkan Tunai Fizikal & Modal Awal**
@@ -38,12 +39,12 @@ Ikuti 4 langkah mudah ini setiap kali mahu menutup kiraan syif:
    - Tekan butang **Teruskan ke Ringkasan**.
 
 3. **Semak & Tutup Kiraan**
-   - Semak **Jumlah QR**, **Jumlah Tunai Jualan**, dan **Jumlah Jualan** keseluruhan.
+   - Semak **Jumlah QR**, **Jumlah Tunai Jualan**, dan **Jumlah Jualan** keseluruhan bagi tarikh tersebut.
    - Lihat kotak **Status Tunai** untuk memastikan baki seimbang atau semak jumlah *Short / Lebih*, dan masukkan **Catatan Syif** jika ada penjelasan.
    - Tekan **Sahkan & Tutup Kiraan** untuk merekodkan kiraan tersebut.
 
-4. **Semak Sejarah & Tetapan Gerai**
-   - Di telefon, tekan ikon **Sejarah** di penjuru atas kiri untuk melihat semua rekod lepas atau memadam rekod lama. Di komputer, senarai sejarah dipaparkan terus di panel sebelah kanan.
+4. **Semak Kiraan Mengikut Tarikh & Sejarah**
+   - Gunakan panel **Kiraan Ikut Setiap Tarikh** dan penapis tarikh (**Semua Tarikh**, **Hari Ini**, atau pemilih tarikh) untuk menyemak jumlah jualan setiap hari dan semua rekod syif pada tarikh tersebut.
    - Tekan **Tetapan** untuk menukar nama gerai, modal awal lalai, dan syif lalai.
 
 ---
@@ -61,4 +62,4 @@ npm run dev
 npm run build
 ```
 
-> **Nota Simpanan Data**: Semua rekod kiraan dan tetapan gerai disimpan secara tempatan di pelayar (`localStorage`) tanpa sambungan ke pangkalan data luar.
+> **Nota Firebase**: Aplikasi ini menyokong Google Sign-In dan Cloud Firestore (`firebase-applet-config.json` & `firestore.rules`) di rantau `asia-southeast1` untuk menyimpan rekod kiraan syif dan tetapan gerai anda.
